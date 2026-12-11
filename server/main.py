@@ -9,7 +9,7 @@ import secrets
 import shutil
 import sqlite3
 import sys
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
@@ -67,11 +67,19 @@ def teacher_password() -> str:
 SESSION_SECRET = ""
 
 
-def db() -> sqlite3.Connection:
+@contextmanager
+def db():
     connection = sqlite3.connect(DB_PATH, timeout=15)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
-    return connection
+    try:
+        yield connection
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
 
 
 def initialize_database() -> None:
@@ -348,22 +356,21 @@ async def delete_material(material_id: str, _: None = Depends(require_teacher)):
 
 
 @app.get("/api/files/{material_id}")
-async def download_file(material_id: str, pc_id: int | None = None):
+async def download_file(material_id: str, pc_id: int):
     with db() as connection:
         row = connection.execute(
             "SELECT * FROM materials WHERE id = ? AND kind = 'file'", (material_id,)
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Файл не найден")
-        if pc_id is not None:
-            if not 1 <= pc_id <= 6:
-                raise HTTPException(status_code=400, detail="Некорректный номер компьютера")
-            allowed = connection.execute(
-                "SELECT 1 FROM recipients WHERE material_id = ? AND pc_id = ?",
-                (material_id, pc_id),
-            ).fetchone()
-            if allowed is None:
-                raise HTTPException(status_code=403, detail="Материал не предназначен этому компьютеру")
+        if not 1 <= pc_id <= 6:
+            raise HTTPException(status_code=400, detail="Некорректный номер компьютера")
+        allowed = connection.execute(
+            "SELECT 1 FROM recipients WHERE material_id = ? AND pc_id = ?",
+            (material_id, pc_id),
+        ).fetchone()
+        if allowed is None:
+            raise HTTPException(status_code=403, detail="Материал не предназначен этому компьютеру")
         path = UPLOAD_DIR / row["stored_name"]
         filename = row["original_name"] or "material"
     if not path.is_file():
