@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-if not exist ".build-venv\\Scripts\\python.exe" (
+if not exist ".build-venv\Scripts\python.exe" (
   echo Creating build environment...
   py -3.11 -m venv .build-venv
   if errorlevel 1 (
@@ -10,18 +10,18 @@ if not exist ".build-venv\\Scripts\\python.exe" (
     exit /b 1
   )
 )
-".build-venv\\Scripts\\python.exe" -m pip install -r requirements-build.txt
+".build-venv\Scripts\python.exe" -m pip install -r requirements-build.txt
 if errorlevel 1 (
   echo Build dependencies installation failed.
   pause
   exit /b 1
 )
-".build-venv\\Scripts\\python.exe" -m PyInstaller --noconfirm --clean --onefile --name ClassroomCloud --add-data "server/static;server/static" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart launcher.py
+".build-venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onefile --name ClassroomCloud --add-data "server/static;server/static" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart launcher.py
 if errorlevel 1 (
   echo EXE build failed.
   pause
   exit /b 1
 )
 echo.
-echo Build complete: dist\\ClassroomCloud.exe
+echo Build complete: dist\ClassroomCloud.exe
 pause
