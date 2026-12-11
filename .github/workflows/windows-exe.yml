@@ -16,6 +16,27 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements-build.txt
       - run: python -m PyInstaller --noconfirm --clean --onefile --name ClassroomCloud --add-data "server/static;server/static" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart launcher.py
+      - name: Smoke test executable
+        shell: pwsh
+        run: |
+          $env:CLASSROOM_CLOUD_DATA_DIR = "$env:RUNNER_TEMP\\classroom-cloud-smoke"
+          $env:CLASSROOM_CLOUD_PASSWORD = "ci-test-password"
+          $process = Start-Process -FilePath "dist\\ClassroomCloud.exe" -PassThru -WindowStyle Hidden
+          try {
+            $ready = $false
+            for ($i = 0; $i -lt 30; $i++) {
+              try {
+                $health = Invoke-RestMethod "http://127.0.0.1:8765/health" -TimeoutSec 2
+                if ($health.status -eq "ok") { $ready = $true; break }
+              } catch { Start-Sleep -Seconds 1 }
+            }
+            if (-not $ready) { throw "EXE did not start or health check failed." }
+            $teacher = Invoke-WebRequest "http://127.0.0.1:8765/teacher" -UseBasicParsing
+            $student = Invoke-WebRequest "http://127.0.0.1:8765/pc/1" -UseBasicParsing
+            if ($teacher.StatusCode -ne 200 -or $student.StatusCode -ne 200) { throw "Web pages failed to load." }
+          } finally {
+            Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: ClassroomCloud-Windows-x64
