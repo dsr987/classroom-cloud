@@ -38,7 +38,7 @@
 
 ## Сборка EXE
 
-Запустите `build-exe.bat` на Windows с Python 3.11 x64. Результат: `dist\\ClassroomCloud.exe`. Сборка EXE пока не выполнялась в облачной среде проекта — её нужно проверить на Windows 10.
+Запустите `build-exe.bat` на Windows с Python 3.11 x64. Результат: `dist\\ClassroomCloud.exe`. GitHub Actions автоматически собирает EXE на Windows и проверяет запуск сервера, `/health`, `/teacher` и `/pc/1`. Готовый артефакт доступен на странице [последней сборки](https://github.com/dsr987/classroom-cloud/actions/workflows/windows-exe.yml) в блоке Artifacts.
 
 ## Документация
 
@@ -58,4 +58,4 @@
 
 ## Статус
 
-MVP реализован в исходниках. Следующий шаг — прогнать тесты, собрать EXE на Windows 10 и проверить реальный обмен между учительским ПК и Astra Linux SE 1.7.
+MVP реализован. API-тесты проходят; Windows EXE собран, smoke-тест запуска прошёл в GitHub Actions. Осталось проверить реальный обмен между учительским ПК и Astra Linux SE 1.7 в школьной сети.
