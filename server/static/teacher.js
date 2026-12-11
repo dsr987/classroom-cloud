@@ -41,12 +41,26 @@ $("logout").addEventListener("click", async () => {
   loginPanel.classList.remove("hidden");
 });
 
-function renderComputerLinks() {
-  const host = location.origin;
-  $("computer-links").innerHTML = Array.from({length:6}, (_, i) => {
-    const n = i + 1;
-    return '<div class="computer-card"><strong>Компьютер ' + n + '</strong><a href="' + host + '/pc/' + n + '" target="_blank" rel="noopener">' + host + '/pc/' + n + '</a></div>';
-  }).join("");
+async function renderComputerLinks() {
+  const container = $("computer-links");
+  try {
+    const network = await api("/api/admin/network");
+    const addresses = network.addresses || [];
+    if (!addresses.length) {
+      container.innerHTML = '<p class="muted">Не удалось автоматически определить LAN-IP. Откройте панель по адресу сетевого интерфейса учительского ПК.</p>';
+      return;
+    }
+    container.innerHTML = Array.from({length:6}, (_, i) => {
+      const n = i + 1;
+      const links = addresses.map(ip => {
+        const url = "http://" + ip + ":" + network.port + "/pc/" + n;
+        return '<a href="' + url + '" target="_blank" rel="noopener">' + url + '</a>';
+      }).join("<br>");
+      return '<div class="computer-card"><strong>Компьютер ' + n + '</strong>' + links + '</div>';
+    }).join("");
+  } catch (error) {
+    container.textContent = error.message;
+  }
 }
 
 $("kind").addEventListener("change", () => {
