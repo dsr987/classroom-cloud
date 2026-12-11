@@ -226,7 +226,7 @@ async def student_materials(pc_id: int):
             SELECT m.* FROM materials m
             JOIN recipients r ON r.material_id = m.id
             WHERE r.pc_id = ?
-            ORDER BY m.created_at DESC
+            ORDER BY m.created_at DESC, m.rowid DESC
             """,
             (pc_id,),
         ).fetchall()
