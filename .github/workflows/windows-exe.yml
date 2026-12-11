@@ -19,9 +19,9 @@ jobs:
       - name: Smoke test executable
         shell: pwsh
         run: |
-          $env:CLASSROOM_CLOUD_DATA_DIR = "$env:RUNNER_TEMP\\classroom-cloud-smoke"
+          $env:CLASSROOM_CLOUD_DATA_DIR = "$env:RUNNER_TEMP\classroom-cloud-smoke"
           $env:CLASSROOM_CLOUD_PASSWORD = "ci-test-password"
-          $process = Start-Process -FilePath "dist\\ClassroomCloud.exe" -PassThru -WindowStyle Hidden
+          $process = Start-Process -FilePath "dist\ClassroomCloud.exe" -PassThru -WindowStyle Hidden
           try {
             $ready = $false
             for ($i = 0; $i -lt 30; $i++) {
