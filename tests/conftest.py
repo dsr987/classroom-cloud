@@ -1,4 +1,5 @@
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -20,5 +21,7 @@ import pytest
 
 @pytest.fixture()
 def client():
+    from server.main import DATA_DIR
+    shutil.rmtree(DATA_DIR, ignore_errors=True)
     with TestClient(app) as test_client:
         yield test_client
