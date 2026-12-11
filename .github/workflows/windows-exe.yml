@@ -1,0 +1,23 @@
+name: Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install -r requirements-build.txt
+      - run: python -m PyInstaller --noconfirm --clean --onefile --name ClassroomCloud --add-data "server/static;server/static" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart launcher.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClassroomCloud-Windows-x64
+          path: dist/ClassroomCloud.exe
+          if-no-files-found: error
