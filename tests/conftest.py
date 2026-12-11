@@ -1,27 +1,19 @@
-import os
-import shutil
-import tempfile
 from pathlib import Path
 
-_TEST_DATA = tempfile.mkdtemp(prefix="classroom-cloud-tests-")
-os.environ["CLASSROOM_CLOUD_DATA_DIR"] = _TEST_DATA
-os.environ["CLASSROOM_CLOUD_PASSWORD"] = "test-teacher-password"
-
-from fastapi.testclient import TestClient
-from server.main import app
-
-
-def pytest_sessionfinish(session, exitstatus):
-    import shutil
-    shutil.rmtree(_TEST_DATA, ignore_errors=True)
-
-
 import pytest
+from fastapi.testclient import TestClient
+
+import server.main as application
 
 
 @pytest.fixture()
-def client():
-    from server.main import DATA_DIR
-    shutil.rmtree(DATA_DIR, ignore_errors=True)
-    with TestClient(app) as test_client:
+def client(tmp_path, monkeypatch):
+    data_dir = tmp_path / "classroom-cloud-data"
+    monkeypatch.setattr(application, "DATA_DIR", data_dir)
+    monkeypatch.setattr(application, "UPLOAD_DIR", data_dir / "uploads")
+    monkeypatch.setattr(application, "DB_PATH", data_dir / "classroom.sqlite3")
+    monkeypatch.setattr(application, "PASSWORD_PATH", data_dir / "teacher-password.txt")
+    monkeypatch.setattr(application, "SECRET_PATH", data_dir / "session-secret.txt")
+    monkeypatch.setenv("CLASSROOM_CLOUD_PASSWORD", "test-teacher-password")
+    with TestClient(application.app) as test_client:
         yield test_client
