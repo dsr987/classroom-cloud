@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classroom Cloud — панель учителя</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div><strong>Classroom Cloud</strong><span>Панель учителя</span></div>
+    <button id="logout" class="secondary hidden">Выйти</button>
+  </header>
+  <main class="container">
+    <section id="login-panel" class="panel narrow">
+      <h1>Вход учителя</h1>
+      <p class="muted">Введите пароль, который приложение показало при первом запуске.</p>
+      <form id="login-form">
+        <label>Пароль<input id="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">Войти</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </section>
+
+    <div id="dashboard" class="hidden">
+      <section class="panel">
+        <div class="section-heading">
+          <div><h1>Новая публикация</h1><p class="muted">Материал появится на страницах выбранных компьютеров.</p></div>
+          <span class="pill">6 рабочих мест</span>
+        </div>
+        <form id="publish-form">
+          <div class="grid two">
+            <label>Заголовок<input name="title" maxlength="160" placeholder="Например: Задание № 4" required></label>
+            <label>Тип материала
+              <select name="kind" id="kind">
+                <option value="text">Текст</option>
+                <option value="link">Ссылка</option>
+                <option value="file">Файл</option>
+              </select>
+            </label>
+          </div>
+          <label id="body-label">Текст задания<textarea name="body" id="body" rows="5" maxlength="20000" placeholder="Введите условие или инструкции"></textarea></label>
+          <label id="file-label" class="hidden">Файл (до 50 МБ)<input type="file" name="upload" id="upload"></label>
+          <fieldset>
+            <legend>Кому отправить</legend>
+            <div class="target-actions">
+              <button type="button" class="secondary small" id="select-all">Всем шестерым</button>
+              <button type="button" class="secondary small" id="select-none">Снять выбор</button>
+            </div>
+            <div class="targets">
+              <label class="target"><input type="checkbox" name="target" value="1" checked> Компьютер 1</label>
+              <label class="target"><input type="checkbox" name="target" value="2" checked> Компьютер 2</label>
+              <label class="target"><input type="checkbox" name="target" value="3" checked> Компьютер 3</label>
+              <label class="target"><input type="checkbox" name="target" value="4" checked> Компьютер 4</label>
+              <label class="target"><input type="checkbox" name="target" value="5" checked> Компьютер 5</label>
+              <label class="target"><input type="checkbox" name="target" value="6" checked> Компьютер 6</label>
+            </div>
+          </fieldset>
+          <div class="form-footer"><span id="form-status" class="muted" aria-live="polite"></span><button type="submit">Опубликовать</button></div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading"><div><h2>Рабочие места</h2><p class="muted">Ссылки для открытия на ученических компьютерах.</p></div><button id="refresh" class="secondary small">Обновить</button></div>
+        <div id="computer-links" class="computer-grid"></div>
+        <p class="hint">Адрес сервера зависит от школьной сети. Используйте IP и порт, показанные в окне запуска.</p>
+      </section>
+
+      <section class="panel">
+        <div class="section-heading"><div><h2>История публикаций</h2><p class="muted">Последние материалы, отправленные на рабочие места.</p></div></div>
+        <div id="history" class="history"><p class="muted">Загрузка…</p></div>
+      </section>
+    </div>
+  </main>
+  <script src="/static/teacher.js"></script>
+</body>
+</html>
