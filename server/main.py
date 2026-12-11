@@ -6,6 +6,7 @@ import hmac
 import json
 import os
 import secrets
+import socket
 import shutil
 import sqlite3
 import sys
@@ -240,6 +241,27 @@ async def student_materials(pc_id: int):
             ]
             result.append(material_dict(row, recipients))
     return result
+
+
+@app.get("/api/admin/network")
+async def admin_network(_: None = Depends(require_teacher)):
+    addresses: set[str] = set()
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 80))
+            address = probe.getsockname()[0]
+            if not address.startswith("127."):
+                addresses.add(address)
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            address = info[4][0]
+            if not address.startswith("127.") and not address.startswith("169.254."):
+                addresses.add(address)
+    except OSError:
+        pass
+    return {"addresses": sorted(addresses), "port": 8765}
 
 
 @app.get("/api/admin/materials")
