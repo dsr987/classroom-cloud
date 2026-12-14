@@ -40,6 +40,16 @@
 
 Запустите `build-exe.bat` на Windows с Python 3.11 x64. Результат: `dist\\ClassroomCloud.exe`. GitHub Actions автоматически собирает EXE на Windows и проверяет запуск сервера, `/health`, `/teacher` и `/pc/1`. Готовый артефакт доступен на странице [последней сборки](https://github.com/dsr987/classroom-cloud/actions/workflows/windows-exe.yml) в блоке Artifacts.
 
+## Автозапуск на Windows
+
+1. Поместите `ClassroomCloud.exe`, `install-autostart.bat`, `uninstall-autostart.bat`, `install-autostart.ps1` и `uninstall-autostart.ps1` в одну постоянную папку.
+2. Один раз запустите EXE вручную. Пароль будет создан в `%LOCALAPPDATA%\\ClassroomCloud\\teacher-password.txt`.
+3. Сохраните пароль и запустите `install-autostart.bat`.
+4. После следующего входа в Windows сервер запустится скрыто. Откройте `http://127.0.0.1:8765/teacher` или LAN-адрес ноутбука.
+5. Для отключения автозапуска запустите `uninstall-autostart.bat`.
+
+Администраторские права не нужны: запись создаётся только для текущего пользователя. Сервер не создаёт значок в трее. Журнал: `%LOCALAPPDATA%\\ClassroomCloud\\classroom-cloud.log`. Если сервер уже запущен, второй экземпляр не стартует.
+
 ## Документация
 
 - [Архитектура](docs/ARCHITECTURE.md)
@@ -58,4 +68,4 @@
 
 ## Статус
 
-MVP реализован. API-тесты проходят; Windows EXE собран, smoke-тест запуска прошёл в GitHub Actions. Осталось проверить реальный обмен между учительским ПК и Astra Linux SE 1.7 в школьной сети.
+Основной функционал проверен в реальной школьной сети: все шесть компьютеров Astra Linux SE 1.7 получают материалы. Автозапуск и фоновый EXE добавлены; сборка и автоматические проверки выполняются GitHub Actions.
