@@ -7,3 +7,4 @@ dist/
 *.spec
 .env
 data/
+*.log
