@@ -31,12 +31,21 @@ async function refreshMaterials() {
     host.innerHTML = '<section class="panel empty"><strong>Нет соединения с сервером</strong>' + esc(error.message) + '. Обновите страницу или сообщите учителю.</section>';
   }
 }
-if (pcId >= 1 && pcId <= 6) {
-  refreshMaterials();
-  const events = new EventSource("/api/events?pc_id=" + pcId);
-  events.addEventListener("refresh", refreshMaterials);
-  events.onerror = () => document.querySelector(".live").innerHTML = '<i style="background:#d49b37"></i> Переподключение…';
-  events.onopen = () => document.querySelector(".live").innerHTML = '<i></i> Подключено';
-} else {
-  host.textContent = "Неизвестный номер рабочего места.";
+async function startStudentPage() {
+  try {
+    const response = await fetch("/api/classroom", {cache:"no-store"});
+    const settings = await response.json();
+    if (!response.ok || !Number.isInteger(settings.computer_count) || pcId < 1 || pcId > settings.computer_count) {
+      host.textContent = "Неизвестный номер рабочего места.";
+      return;
+    }
+    await refreshMaterials();
+    const events = new EventSource("/api/events?pc_id=" + pcId);
+    events.addEventListener("refresh", refreshMaterials);
+    events.onerror = () => document.querySelector(".live").innerHTML = '<i style="background:#d49b37"></i> Переподключение…';
+    events.onopen = () => document.querySelector(".live").innerHTML = '<i></i> Подключено';
+  } catch (error) {
+    host.textContent = "Не удалось получить настройки класса. Обновите страницу.";
+  }
 }
+startStudentPage();
