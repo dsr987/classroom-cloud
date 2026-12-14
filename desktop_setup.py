@@ -91,9 +91,9 @@ def run_setup_wizard(data_dir: Path, password: str) -> bool:
     root = tk.Tk()
     root.title("Classroom Cloud — первоначальная настройка")
     root.geometry("650x570")
-    root.minsize(610, 540)
+    root.minsize(650, 570)
     root.resizable(True, True)
-    root.configure(bg="#f3f5f8")
+    root.configure(bg="#eff8ff")
 
     try:
         if getattr(sys, "frozen", False):
@@ -110,12 +110,15 @@ def run_setup_wizard(data_dir: Path, password: str) -> bool:
         style.theme_use("vista")
     except tk.TclError:
         pass
-    style.configure("Title.TLabel", font=("Segoe UI", 19, "bold"), foreground="#172333", background="#f3f5f8")
-    style.configure("Sub.TLabel", font=("Segoe UI", 10), foreground="#687586", background="#f3f5f8")
+    style.configure("Title.TLabel", font=("Segoe UI", 19, "bold"), foreground="#124c79", background="#eff8ff")
+    style.configure("Sub.TLabel", font=("Segoe UI", 10), foreground="#607d95", background="#f3f5f8")
     style.configure("Card.TFrame", background="#ffffff")
-    style.configure("Card.TLabel", background="#ffffff", foreground="#26364a", font=("Segoe UI", 10))
+    style.configure("Card.TLabel", background="#ffffff", foreground="#17324b", font=("Segoe UI", 10))
     style.configure("CardTitle.TLabel", background="#ffffff", foreground="#172333", font=("Segoe UI", 11, "bold"))
-    style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"))
+    style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), foreground="#ffffff", background="#0878e8")
+    style.map("Primary.TButton", background=[("active", "#0759b5")])
+    style.configure("TCheckbutton", background="#ffffff", foreground="#17324b")
+    style.map("TCheckbutton", background=[("active", "#eaf7ff")])
 
     outer = ttk.Frame(root, padding=24)
     outer.pack(fill="both", expand=True)
