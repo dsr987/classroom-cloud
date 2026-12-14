@@ -35,6 +35,7 @@ def acquire_single_instance() -> bool:
     if os.name != "nt":
         return True
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, ctypes.c_bool, ctypes.c_wchar_p]
     kernel32.CreateMutexW.restype = ctypes.c_void_p
     ctypes.set_last_error(0)
     handle = kernel32.CreateMutexW(None, False, "Local\\ClassroomCloudServer")
