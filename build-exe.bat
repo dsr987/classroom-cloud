@@ -16,7 +16,13 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-".build-venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onefile --name ClassroomCloud --add-data "server/static;server/static" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart launcher.py
+".build-venv\Scripts\python.exe" tools\generate_icons.py
+if errorlevel 1 (
+  echo Icon generation failed.
+  pause
+  exit /b 1
+)
+".build-venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onefile --name ClassroomCloud --icon assets\classroom-cloud.ico --add-data "server/static;server/static" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart launcher.py
 if errorlevel 1 (
   echo EXE build failed.
   pause
