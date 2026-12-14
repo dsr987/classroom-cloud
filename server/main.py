@@ -253,9 +253,7 @@ async def student_materials(pc_id: int):
 async def admin_network(_: None = Depends(require_teacher)):
     settings = load_settings(DATA_DIR)
     preferred = settings.get("network_interface")
-    addresses = selected_addresses(preferred)
-    if not addresses:
-        addresses = selected_addresses()
+    addresses = selected_addresses(preferred) if preferred else selected_addresses()
     return {"addresses": addresses, "port": 8765, "selected_interface": preferred}
 
 
