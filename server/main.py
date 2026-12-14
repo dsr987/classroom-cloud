@@ -107,9 +107,34 @@ def initialize_database() -> None:
                 pc_id INTEGER NOT NULL CHECK(pc_id BETWEEN 1 AND 6),
                 PRIMARY KEY(material_id, pc_id)
             );
-            CREATE INDEX IF NOT EXISTS idx_recipients_pc ON recipients(pc_id);
             """
         )
+        schema = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='recipients'"
+        ).fetchone()
+        if schema and "BETWEEN 1 AND 6" in (schema["sql"] or ""):
+            connection.executescript(
+                """
+                CREATE TABLE recipients_new (
+                    material_id TEXT NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+                    pc_id INTEGER NOT NULL CHECK(pc_id BETWEEN 1 AND 60),
+                    PRIMARY KEY(material_id, pc_id)
+                );
+                INSERT INTO recipients_new(material_id, pc_id)
+                    SELECT material_id, pc_id FROM recipients;
+                DROP TABLE recipients;
+                ALTER TABLE recipients_new RENAME TO recipients;
+                """
+            )
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_recipients_pc ON recipients(pc_id)")
+
+
+def computer_count() -> int:
+    value = load_settings(DATA_DIR).get("computer_count", DEFAULT_COMPUTERS)
+    try:
+        return max(1, min(MAX_COMPUTERS, int(value)))
+    except (TypeError, ValueError):
+        return DEFAULT_COMPUTERS
 
 
 def session_value() -> str:
