@@ -23,6 +23,9 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Streamin
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from desktop_setup import load_settings
+from network_utils import selected_addresses
+
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
@@ -248,23 +251,12 @@ async def student_materials(pc_id: int):
 
 @app.get("/api/admin/network")
 async def admin_network(_: None = Depends(require_teacher)):
-    addresses: set[str] = set()
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-            probe.connect(("192.0.2.1", 80))
-            address = probe.getsockname()[0]
-            if not address.startswith("127."):
-                addresses.add(address)
-    except OSError:
-        pass
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            address = info[4][0]
-            if not address.startswith("127.") and not address.startswith("169.254."):
-                addresses.add(address)
-    except OSError:
-        pass
-    return {"addresses": sorted(addresses), "port": 8765}
+    settings = load_settings(DATA_DIR)
+    preferred = settings.get("network_interface")
+    addresses = selected_addresses(preferred)
+    if not addresses:
+        addresses = selected_addresses()
+    return {"addresses": addresses, "port": 8765, "selected_interface": preferred}
 
 
 @app.get("/api/admin/materials")
