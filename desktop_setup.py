@@ -209,10 +209,12 @@ def run_setup_wizard(data_dir: Path, password: str) -> bool:
         selected_name = None if chosen == automatic else chosen
         try:
             set_autostart(startup_var.get())
-            save_settings(data_dir, {
+            updated_settings = load_settings(data_dir)
+            updated_settings.update({
                 "network_interface": selected_name,
                 "setup_completed": True,
             })
+            save_settings(data_dir, updated_settings)
         except Exception as exc:
             messagebox.showerror("Не удалось сохранить настройки", str(exc), parent=root)
             return
