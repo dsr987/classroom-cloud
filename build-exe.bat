@@ -22,7 +22,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-".build-venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onefile --noconsole --name ClassroomCloud --icon assets\classroom-cloud.ico --add-data "server/static;server/static" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart launcher.py
+".build-venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --onefile --noconsole --name ClassroomCloud --icon assets\classroom-cloud.ico --add-data "server/static;server/static" --add-data "assets\classroom-cloud.ico;assets" --collect-submodules fastapi --collect-submodules uvicorn --collect-submodules multipart --collect-all pystray launcher.py
 if errorlevel 1 (
   echo EXE build failed.
   pause
