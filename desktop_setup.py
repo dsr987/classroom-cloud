@@ -154,6 +154,15 @@ def run_setup_wizard(data_dir: Path, password: str) -> bool:
     combo.bind("<<ComboboxSelected>>", refresh_addresses)
     refresh_addresses()
 
+    def refresh_network_list() -> None:
+        nonlocal interfaces
+        interfaces = network_interfaces()
+        available_names = [automatic] + [str(item["name"]) for item in interfaces]
+        combo["values"] = available_names
+        if interface_var.get() not in available_names:
+            interface_var.set(automatic)
+        refresh_addresses()
+
     password_card = ttk.Frame(outer, style="Card.TFrame", padding=16)
     password_card.pack(fill="x", pady=(0, 12))
     ttk.Label(password_card, text="2. Доступ учителя", style="CardTitle.TLabel").pack(anchor="w")
@@ -209,7 +218,7 @@ def run_setup_wizard(data_dir: Path, password: str) -> bool:
 
     buttons = ttk.Frame(outer)
     buttons.pack(fill="x", side="bottom")
-    ttk.Button(buttons, text="Обновить список сетей", command=lambda: refresh_addresses()).pack(side="left")
+    ttk.Button(buttons, text="Обновить список сетей", command=refresh_network_list).pack(side="left")
     ttk.Button(buttons, text="Сохранить и запустить", style="Primary.TButton", command=save_and_close).pack(side="right")
     ttk.Button(buttons, text="Отмена", command=root.destroy).pack(side="right", padx=(0, 8))
 
