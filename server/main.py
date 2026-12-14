@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import socket
@@ -150,10 +151,12 @@ async def lifespan(_: FastAPI):
     initialize_database()
     SESSION_SECRET = read_or_create_secret(SECRET_PATH)
     password = teacher_password()
-    if not os.environ.get("CLASSROOM_CLOUD_PASSWORD"):
-        print(f"\nПароль панели учителя: {password}")
-        print(f"Файл с паролем: {PASSWORD_PATH}")
-    print(f"Каталог данных: {DATA_DIR}")
+    logging.getLogger("classroom_cloud").info("Teacher password file: %s", PASSWORD_PATH)
+    if sys.stdout is not None:
+        if not os.environ.get("CLASSROOM_CLOUD_PASSWORD"):
+            print(f"\nПароль панели учителя: {password}")
+            print(f"Файл с паролем: {PASSWORD_PATH}")
+        print(f"Каталог данных: {DATA_DIR}")
     yield
 
 
