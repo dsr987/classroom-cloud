@@ -36,7 +36,8 @@ def acquire_single_instance() -> bool:
         return True
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateMutexW.restype = ctypes.c_void_p
-    handle = kernel32.CreateMutexW(None, False, "Global\\ClassroomCloudServer")
+    ctypes.set_last_error(0)
+    handle = kernel32.CreateMutexW(None, False, "Local\\ClassroomCloudServer")
     if not handle:
         raise ctypes.WinError(ctypes.get_last_error())
     _MUTEX_HANDLE = handle
