@@ -13,7 +13,8 @@ from pathlib import Path
 
 import uvicorn
 
-from server.main import DATA_DIR, app
+from desktop_setup import config_path, run_setup_wizard
+from server.main import DATA_DIR, app, teacher_password
 
 _MUTEX_HANDLE = None
 _KERNEL32 = None
@@ -22,15 +23,8 @@ _KERNEL32 = None
 def configure_logging() -> Path:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     log_path = DATA_DIR / "classroom-cloud.log"
-    handler = RotatingFileHandler(
-        log_path, maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8"
-    )
-    logging.basicConfig(
-        level=logging.INFO,
-        handlers=[handler],
-        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-        force=True,
-    )
+    handler = RotatingFileHandler(log_path, maxBytes=2 * 1024 * 1024, backupCount=3, encoding="utf-8")
+    logging.basicConfig(level=logging.INFO, handlers=[handler], format="%(asctime)s %(levelname)s %(name)s: %(message)s", force=True)
     return log_path
 
 
@@ -46,7 +40,7 @@ def acquire_single_instance() -> bool:
     if not handle:
         raise ctypes.WinError(ctypes.get_last_error())
     _MUTEX_HANDLE = handle
-    if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS
+    if ctypes.get_last_error() == 183:
         release_single_instance()
         return False
     return True
@@ -60,26 +54,21 @@ def release_single_instance() -> None:
         _MUTEX_HANDLE = None
 
 
-def executable_command() -> list[str]:
+def executable_command(*arguments: str) -> list[str]:
     if getattr(sys, "frozen", False):
-        return [sys.executable, "--background"]
-    return [sys.executable, str(Path(__file__).resolve()), "--background"]
+        return [sys.executable, *arguments]
+    return [sys.executable, str(Path(__file__).resolve()), *arguments]
+
+
+def launch_detached(*arguments: str) -> None:
+    flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+    subprocess.Popen(executable_command(*arguments), cwd=str(Path(sys.executable).resolve().parent),
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                     close_fds=True, creationflags=flags)
 
 
 def relaunch_after_exit() -> None:
-    command = executable_command() + ["--restart-delay", "2"]
-    flags = 0
-    if os.name == "nt":
-        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
-    subprocess.Popen(
-        command,
-        cwd=str(Path(sys.executable).resolve().parent),
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        close_fds=True,
-        creationflags=flags,
-    )
+    launch_detached("--background", "--restart-delay", "2")
 
 
 def run_with_tray(server: uvicorn.Server) -> str:
@@ -87,9 +76,7 @@ def run_with_tray(server: uvicorn.Server) -> str:
         import pystray
         from PIL import Image
     except ImportError as exc:
-        raise RuntimeError(
-            "System tray dependencies are missing. Rebuild with requirements-build.txt."
-        ) from exc
+        raise RuntimeError("System tray dependencies are missing.") from exc
 
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         icon_path = Path(sys._MEIPASS) / "assets" / "classroom-cloud.ico"
@@ -107,19 +94,14 @@ def run_with_tray(server: uvicorn.Server) -> str:
         icon.stop()
 
     menu = pystray.Menu(
+        pystray.MenuItem("Настройки", lambda icon, item: launch_detached("--settings")),
+        pystray.Menu.SEPARATOR,
         pystray.MenuItem("Перезапустить", lambda icon, item: stop(icon, item, "restart")),
         pystray.MenuItem("Выйти из программы", lambda icon, item: stop(icon, item, "exit")),
     )
-    tray_icon = pystray.Icon(
-        "ClassroomCloud",
-        Image.open(icon_path).convert("RGBA"),
-        "Classroom Cloud — сервер запущен",
-        menu,
-    )
-
-    server_thread = threading.Thread(
-        target=server.run, name="ClassroomCloudServer", daemon=True
-    )
+    tray_icon = pystray.Icon("ClassroomCloud", Image.open(icon_path).convert("RGBA"),
+                             "Classroom Cloud — сервер запущен", menu)
+    server_thread = threading.Thread(target=server.run, name="ClassroomCloudServer", daemon=True)
     server_thread.start()
     try:
         tray_icon.run()
@@ -134,16 +116,24 @@ def run_with_tray(server: uvicorn.Server) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Classroom Cloud server")
     parser.add_argument("--background", action="store_true")
-    parser.add_argument(
-        "--no-tray",
-        action="store_true",
-        help="Disable the tray icon (for automated smoke tests)",
-    )
+    parser.add_argument("--settings", action="store_true", help="Open the setup window")
+    parser.add_argument("--no-setup", action="store_true", help="Skip first-run setup (CI only)")
+    parser.add_argument("--no-tray", action="store_true", help="Disable the tray icon (CI only)")
     parser.add_argument("--restart-delay", type=float, default=0)
     args = parser.parse_args()
 
     if args.restart_delay > 0:
         time.sleep(min(args.restart_delay, 15))
+
+    if args.settings:
+        configure_logging()
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        return 0 if run_setup_wizard(DATA_DIR, teacher_password()) else 1
+
+    if os.name == "nt" and not args.no_setup and not (DATA_DIR / "settings.json").exists():
+        DATA_DIR.mkdir(parents=True, exist_ok=True)
+        if not run_setup_wizard(DATA_DIR, teacher_password()):
+            return 0
 
     log_path = configure_logging()
     if not acquire_single_instance():
@@ -154,15 +144,7 @@ def main() -> int:
     logging.info("Log file: %s", log_path)
     restart_requested = False
     try:
-        server = uvicorn.Server(
-            uvicorn.Config(
-                app,
-                host="0.0.0.0",
-                port=8765,
-                log_config=None,
-                access_log=False,
-            )
-        )
+        server = uvicorn.Server(uvicorn.Config(app, host="0.0.0.0", port=8765, log_config=None, access_log=False))
         if os.name == "nt" and not args.no_tray:
             restart_requested = run_with_tray(server) == "restart"
         else:
