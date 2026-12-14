@@ -107,7 +107,7 @@ def run_setup_wizard(data_dir: Path, password: str) -> bool:
 
     style = ttk.Style(root)
     try:
-        style.theme_use("vista")
+        style.theme_use("clam")
     except tk.TclError:
         pass
     style.configure("Title.TLabel", font=("Segoe UI", 19, "bold"), foreground="#124c79", background="#eff8ff")
@@ -115,10 +115,14 @@ def run_setup_wizard(data_dir: Path, password: str) -> bool:
     style.configure("Card.TFrame", background="#ffffff")
     style.configure("Card.TLabel", background="#ffffff", foreground="#17324b", font=("Segoe UI", 10))
     style.configure("CardTitle.TLabel", background="#ffffff", foreground="#172333", font=("Segoe UI", 11, "bold"))
-    style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), foreground="#ffffff", background="#0878e8")
-    style.map("Primary.TButton", background=[("active", "#0759b5")])
+    style.configure("TButton", font=("Segoe UI", 9), foreground="#155a91", background="#dff3ff", bordercolor="#b9dff5", padding=(10, 6))
+    style.map("TButton", background=[("active", "#c5eaff"), ("pressed", "#a9ddfa")])
+    style.configure("Primary.TButton", font=("Segoe UI", 10, "bold"), foreground="#ffffff", background="#0878e8", bordercolor="#0878e8", padding=(12, 7))
+    style.map("Primary.TButton", background=[("active", "#0759b5"), ("pressed", "#064b99")])
     style.configure("TCheckbutton", background="#ffffff", foreground="#17324b")
     style.map("TCheckbutton", background=[("active", "#eaf7ff")])
+    style.configure("TCombobox", fieldbackground="#fbfeff", foreground="#17324b", bordercolor="#b9d9ee")
+    style.configure("TEntry", fieldbackground="#fbfeff", foreground="#17324b", bordercolor="#b9d9ee")
 
     outer = ttk.Frame(root, padding=24)
     outer.pack(fill="both", expand=True)
