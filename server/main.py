@@ -203,7 +203,7 @@ async def root():
     return HTMLResponse(
         '<main style="font:16px sans-serif;padding:2rem">'
         '<h1>Classroom Cloud</h1><p>Панель учителя: <a href="/teacher">/teacher</a></p>'
-        '<p>Страницы учеников: /pc/1 … /pc/6</p></main>'
+        f'<p>Страницы учеников: /pc/1 … /pc/{computer_count()}</p></main>'
     )
 
 
