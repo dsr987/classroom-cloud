@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import hmac
 import json
+import logging
 import os
 import secrets
 import socket
@@ -20,12 +21,17 @@ from uuid import uuid4
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from desktop_setup import load_settings
+from network_utils import selected_addresses
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 MAX_TEXT_LENGTH = 20_000
+MAX_COMPUTERS = 60
+DEFAULT_COMPUTERS = 6
 CLIENT_QUEUES: set[asyncio.Queue[str]] = set()
 
 
@@ -100,12 +106,37 @@ def initialize_database() -> None:
             );
             CREATE TABLE IF NOT EXISTS recipients (
                 material_id TEXT NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
-                pc_id INTEGER NOT NULL CHECK(pc_id BETWEEN 1 AND 6),
+                pc_id INTEGER NOT NULL CHECK(pc_id BETWEEN 1 AND 60),
                 PRIMARY KEY(material_id, pc_id)
             );
-            CREATE INDEX IF NOT EXISTS idx_recipients_pc ON recipients(pc_id);
             """
         )
+        schema = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' AND name='recipients'"
+        ).fetchone()
+        if schema and "BETWEEN 1 AND 6" in (schema["sql"] or ""):
+            connection.executescript(
+                """
+                CREATE TABLE recipients_new (
+                    material_id TEXT NOT NULL REFERENCES materials(id) ON DELETE CASCADE,
+                    pc_id INTEGER NOT NULL CHECK(pc_id BETWEEN 1 AND 60),
+                    PRIMARY KEY(material_id, pc_id)
+                );
+                INSERT INTO recipients_new(material_id, pc_id)
+                    SELECT material_id, pc_id FROM recipients;
+                DROP TABLE recipients;
+                ALTER TABLE recipients_new RENAME TO recipients;
+                """
+            )
+        connection.execute("CREATE INDEX IF NOT EXISTS idx_recipients_pc ON recipients(pc_id)")
+
+
+def computer_count() -> int:
+    value = load_settings(DATA_DIR).get("computer_count", DEFAULT_COMPUTERS)
+    try:
+        return max(1, min(MAX_COMPUTERS, int(value)))
+    except (TypeError, ValueError):
+        return DEFAULT_COMPUTERS
 
 
 def session_value() -> str:
@@ -121,6 +152,10 @@ def require_teacher(request: Request) -> None:
 
 class LoginPayload(BaseModel):
     password: str
+
+
+class ClassroomSettingsPayload(BaseModel):
+    computer_count: int = Field(ge=1, le=MAX_COMPUTERS)
 
 
 def notify_clients() -> None:
@@ -150,10 +185,12 @@ async def lifespan(_: FastAPI):
     initialize_database()
     SESSION_SECRET = read_or_create_secret(SECRET_PATH)
     password = teacher_password()
-    if not os.environ.get("CLASSROOM_CLOUD_PASSWORD"):
-        print(f"\nПароль панели учителя: {password}")
-        print(f"Файл с паролем: {PASSWORD_PATH}")
-    print(f"Каталог данных: {DATA_DIR}")
+    logging.getLogger("classroom_cloud").info("Teacher password file: %s", PASSWORD_PATH)
+    if sys.stdout is not None:
+        if not os.environ.get("CLASSROOM_CLOUD_PASSWORD"):
+            print(f"\nПароль панели учителя: {password}")
+            print(f"Файл с паролем: {PASSWORD_PATH}")
+        print(f"Каталог данных: {DATA_DIR}")
     yield
 
 
@@ -166,7 +203,7 @@ async def root():
     return HTMLResponse(
         '<main style="font:16px sans-serif;padding:2rem">'
         '<h1>Classroom Cloud</h1><p>Панель учителя: <a href="/teacher">/teacher</a></p>'
-        '<p>Страницы учеников: /pc/1 … /pc/6</p></main>'
+        f'<p>Страницы учеников: /pc/1 … /pc/{computer_count()}</p></main>'
     )
 
 
@@ -177,14 +214,14 @@ async def teacher_page():
 
 @app.get("/pc/{pc_id}", response_class=HTMLResponse)
 async def student_page(pc_id: int):
-    if not 1 <= pc_id <= 6:
+    if not 1 <= pc_id <= computer_count():
         raise HTTPException(status_code=404, detail="Неизвестный номер компьютера")
     return FileResponse(STATIC_DIR / "student.html")
 
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "version": app.version, "computers": 6}
+    return {"status": "ok", "version": app.version, "computers": computer_count()}
 
 
 @app.post("/api/login")
@@ -216,10 +253,15 @@ async def session_status(_: None = Depends(require_teacher)):
     return {"authenticated": True}
 
 
+@app.get("/api/classroom")
+async def classroom_info():
+    return {"computer_count": computer_count()}
+
+
 @app.get("/api/materials")
 async def student_materials(pc_id: int):
-    if not 1 <= pc_id <= 6:
-        raise HTTPException(status_code=400, detail="pc_id должен быть от 1 до 6")
+    if not 1 <= pc_id <= computer_count():
+        raise HTTPException(status_code=400, detail=f"pc_id должен быть от 1 до {computer_count()}")
     with db() as connection:
         rows = connection.execute(
             """
@@ -245,23 +287,25 @@ async def student_materials(pc_id: int):
 
 @app.get("/api/admin/network")
 async def admin_network(_: None = Depends(require_teacher)):
-    addresses: set[str] = set()
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
-            probe.connect(("192.0.2.1", 80))
-            address = probe.getsockname()[0]
-            if not address.startswith("127."):
-                addresses.add(address)
-    except OSError:
-        pass
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            address = info[4][0]
-            if not address.startswith("127.") and not address.startswith("169.254."):
-                addresses.add(address)
-    except OSError:
-        pass
-    return {"addresses": sorted(addresses), "port": 8765}
+    settings = load_settings(DATA_DIR)
+    preferred = settings.get("network_interface")
+    addresses = selected_addresses(preferred) if preferred else selected_addresses()
+    return {"addresses": addresses, "port": 8765, "selected_interface": preferred}
+
+
+@app.get("/api/admin/settings")
+async def admin_settings(_: None = Depends(require_teacher)):
+    return {"computer_count": computer_count(), "max_computers": MAX_COMPUTERS}
+
+
+@app.put("/api/admin/settings")
+async def update_admin_settings(payload: ClassroomSettingsPayload, _: None = Depends(require_teacher)):
+    from desktop_setup import save_settings
+    settings = load_settings(DATA_DIR)
+    settings["computer_count"] = payload.computer_count
+    save_settings(DATA_DIR, settings)
+    notify_clients()
+    return {"computer_count": payload.computer_count, "max_computers": MAX_COMPUTERS}
 
 
 @app.get("/api/admin/materials")
@@ -299,14 +343,14 @@ async def create_material(
         raise HTTPException(status_code=400, detail="Неизвестный тип материала")
 
     if "all" in targets:
-        pc_ids = list(range(1, 7))
+        pc_ids = list(range(1, computer_count() + 1))
     else:
         try:
             pc_ids = sorted({int(value) for value in targets})
         except ValueError:
             raise HTTPException(status_code=400, detail="Некорректный список компьютеров")
-        if not pc_ids or any(value < 1 or value > 6 for value in pc_ids):
-            raise HTTPException(status_code=400, detail="Выберите компьютеры 1–6")
+        if not pc_ids or any(value < 1 or value > computer_count() for value in pc_ids):
+            raise HTTPException(status_code=400, detail=f"Выберите компьютеры 1–{computer_count()}")
 
     stored_name = None
     original_name = None
@@ -385,7 +429,7 @@ async def download_file(material_id: str, pc_id: int):
         ).fetchone()
         if row is None:
             raise HTTPException(status_code=404, detail="Файл не найден")
-        if not 1 <= pc_id <= 6:
+        if not 1 <= pc_id <= computer_count():
             raise HTTPException(status_code=400, detail="Некорректный номер компьютера")
         allowed = connection.execute(
             "SELECT 1 FROM recipients WHERE material_id = ? AND pc_id = ?",
@@ -402,7 +446,7 @@ async def download_file(material_id: str, pc_id: int):
 
 @app.get("/api/events")
 async def events(request: Request, pc_id: int):
-    if not 1 <= pc_id <= 6:
+    if not 1 <= pc_id <= computer_count():
         raise HTTPException(status_code=400, detail="Некорректный номер компьютера")
     queue: asyncio.Queue[str] = asyncio.Queue(maxsize=4)
     CLIENT_QUEUES.add(queue)

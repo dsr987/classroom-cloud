@@ -2,6 +2,7 @@ const $ = (id) => document.getElementById(id);
 const loginPanel = $("login-panel");
 const dashboard = $("dashboard");
 const form = $("publish-form");
+let computerCount = 6;
 
 async function api(url, options = {}) {
   const response = await fetch(url, { credentials: "same-origin", ...options });
@@ -11,16 +12,32 @@ async function api(url, options = {}) {
   return data;
 }
 
-function showDashboard() {
+function renderTargets() {
+  $("targets").innerHTML = Array.from({length: computerCount}, (_, i) => {
+    const n = i + 1;
+    return '<label class="target"><input type="checkbox" name="target" value="' + n + '" checked> Компьютер ' + n + '</label>';
+  }).join("");
+  $("computer-count-badge").textContent = computerCount + " рабочих мест";
+  $("computer-count").value = computerCount;
+}
+
+async function loadClassroomSettings() {
+  const settings = await api("/api/admin/settings");
+  computerCount = settings.computer_count;
+  renderTargets();
+}
+
+async function showDashboard() {
   loginPanel.classList.add("hidden");
   dashboard.classList.remove("hidden");
   $("logout").classList.remove("hidden");
-  renderComputerLinks();
+  try { await loadClassroomSettings(); } catch (error) { $("settings-status").textContent = error.message; }
+  await renderComputerLinks();
   loadHistory();
 }
 
 async function checkSession() {
-  try { await api("/api/session"); showDashboard(); }
+  try { await api("/api/session"); await showDashboard(); }
   catch { loginPanel.classList.remove("hidden"); dashboard.classList.add("hidden"); }
 }
 
@@ -30,7 +47,7 @@ $("login-form").addEventListener("submit", async (event) => {
   try {
     await api("/api/login", {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("password").value})});
     $("password").value = "";
-    showDashboard();
+    await showDashboard();
   } catch (error) { $("login-error").textContent = error.message; }
 });
 
@@ -39,6 +56,28 @@ $("logout").addEventListener("click", async () => {
   $("logout").classList.add("hidden");
   dashboard.classList.add("hidden");
   loginPanel.classList.remove("hidden");
+});
+
+$("classroom-settings-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = $("settings-status");
+  const count = Number($("computer-count").value);
+  if (!Number.isInteger(count) || count < 1 || count > 60) {
+    status.textContent = "Введите целое число от 1 до 60.";
+    return;
+  }
+  status.textContent = "Сохранение…";
+  try {
+    const result = await api("/api/admin/settings", {
+      method:"PUT",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({computer_count:count})
+    });
+    computerCount = result.computer_count;
+    renderTargets();
+    await renderComputerLinks();
+    status.textContent = "Сохранено. Активно рабочих мест: " + computerCount + ".";
+  } catch (error) { status.textContent = error.message; }
 });
 
 async function renderComputerLinks() {
@@ -50,7 +89,7 @@ async function renderComputerLinks() {
       container.innerHTML = '<p class="muted">Не удалось автоматически определить LAN-IP. Откройте панель по адресу сетевого интерфейса учительского ПК.</p>';
       return;
     }
-    container.innerHTML = Array.from({length:6}, (_, i) => {
+    container.innerHTML = Array.from({length:computerCount}, (_, i) => {
       const n = i + 1;
       const links = addresses.map(ip => {
         const url = "http://" + ip + ":" + network.port + "/pc/" + n;
@@ -58,9 +97,7 @@ async function renderComputerLinks() {
       }).join("<br>");
       return '<div class="computer-card"><strong>Компьютер ' + n + '</strong>' + links + '</div>';
     }).join("");
-  } catch (error) {
-    container.textContent = error.message;
-  }
+  } catch (error) { container.textContent = error.message; }
 }
 
 $("kind").addEventListener("change", () => {
@@ -81,7 +118,6 @@ form.addEventListener("submit", async (event) => {
   const status = $("form-status");
   const targets = [...document.querySelectorAll('input[name="target"]:checked')].map(x => x.value);
   if (!targets.length) { status.textContent = "Выберите хотя бы один компьютер."; return; }
-  const kind = $("kind").value;
   const data = new FormData(form);
   data.delete("target");
   targets.forEach(x => data.append("targets", x));
@@ -102,7 +138,7 @@ form.addEventListener("submit", async (event) => {
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 }
-function recipientLabel(ids) { return ids.length === 6 ? "Все компьютеры" : ids.map(n => "ПК " + n).join(", "); }
+function recipientLabel(ids) { return ids.length === computerCount ? "Все компьютеры" : ids.map(n => "ПК " + n).join(", "); }
 function dateLabel(value) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("ru-RU");
@@ -120,5 +156,5 @@ async function loadHistory() {
     }));
   } catch (error) { history.textContent = error.message; }
 }
-$("refresh").addEventListener("click", loadHistory);
+$("refresh").addEventListener("click", async () => { await renderComputerLinks(); loadHistory(); });
 checkSession();
