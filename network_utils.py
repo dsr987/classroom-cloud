@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ipaddress
+import socket
 
 import psutil
 
@@ -11,7 +12,7 @@ def network_interfaces() -> list[dict[str, object]]:
     for name, addresses in psutil.net_if_addrs().items():
         ipv4: list[str] = []
         for address in addresses:
-            if address.family != psutil.AF_INET:
+            if address.family != socket.AF_INET:
                 continue
             try:
                 parsed = ipaddress.ip_address(address.address)
