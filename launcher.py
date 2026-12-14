@@ -163,7 +163,7 @@ def main() -> int:
                 access_log=False,
             )
         )
-        if os.name == "nt" and args.background and not args.no_tray:
+        if os.name == "nt" and not args.no_tray:
             restart_requested = run_with_tray(server) == "restart"
         else:
             server.run()
